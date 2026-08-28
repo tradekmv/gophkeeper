@@ -13,7 +13,7 @@ func TestCLINew(t *testing.T) {
 	apiClient, _ := client.NewWithConfig("http://localhost:8080", "")
 	cli := &CLI{
 		APIClient: apiClient,
-		Presenter: &presenter.CLIOutput{},
+		Presenter: presenter.NewCLIOutput(presenter.NullDevWriter()),
 	}
 
 	if cli.BaseURL != "http://localhost:8080" {
@@ -22,12 +22,12 @@ func TestCLINew(t *testing.T) {
 }
 
 func TestPrintSecretsEmpty(t *testing.T) {
-	p := &presenter.CLIOutput{}
+	p := presenter.NewCLIOutput(presenter.NullDevWriter())
 	p.PrintSecrets([]model.SecretResponse{})
 }
 
 func TestPrintSecrets(t *testing.T) {
-	p := &presenter.CLIOutput{}
+	p := presenter.NewCLIOutput(presenter.NullDevWriter())
 	secrets := []model.SecretResponse{
 		{ID: [16]byte{1}, Type: model.TypeLogin, Metadata: "test"},
 	}
@@ -35,7 +35,7 @@ func TestPrintSecrets(t *testing.T) {
 }
 
 func TestPrintSecret(t *testing.T) {
-	p := &presenter.CLIOutput{}
+	p := presenter.NewCLIOutput(presenter.NullDevWriter())
 	secret := &model.SecretResponse{
 		ID:       [16]byte{1},
 		Type:     model.TypeLogin,

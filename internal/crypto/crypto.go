@@ -55,8 +55,8 @@ func NewEncrypter(key []byte) (*Encrypter, error) {
 }
 
 // Encrypt encrypts plaintext using AES-256-GCM.
-// Returns: nonce || ciphertext || tag
-func (e *Encrypter) Encrypt(dst, plaintext []byte) ([]byte, error) {
+// Allocates and returns a fresh buffer containing: nonce || ciphertext || tag.
+func (e *Encrypter) Encrypt(plaintext []byte) ([]byte, error) {
 	nonce := make([]byte, NonceSize)
 	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
 		return nil, err
@@ -75,10 +75,4 @@ func (e *Encrypter) Decrypt(ciphertext []byte) ([]byte, error) {
 	ct := ciphertext[NonceSize:]
 
 	return e.gcm.Open(nil, nonce, ct, nil)
-}
-
-// EncryptValue encrypts with pre-allocated output.
-func (e *Encrypter) EncryptValue(plaintext []byte) ([]byte, error) {
-	buf := make([]byte, NonceSize, NonceSize+e.gcm.Overhead()+len(plaintext))
-	return e.Encrypt(buf[:0], plaintext)
 }

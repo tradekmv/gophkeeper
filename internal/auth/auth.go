@@ -25,6 +25,7 @@ type contextKey string
 func (c contextKey) String() string { return string(c) }
 
 // Errors
+
 var (
 	ErrInvalidToken = errors.New("invalid token")
 	ErrExpiredToken = errors.New("token expired")

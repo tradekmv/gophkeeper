@@ -39,6 +39,7 @@ type APIClient struct {
 	config     Config
 	configPath string
 	TLS        bool
+	grpcAddr   string
 
 	// gRPC connection
 	conn *grpc.ClientConn
@@ -49,38 +50,76 @@ type APIClient struct {
 	syncSvc    v1.SyncServiceClient
 }
 
-// NewWithConfig creates API client with config persistence.
-func NewWithConfig(baseURL string, configPath string) (*APIClient, error) {
-	return newWithConfig(baseURL, configPath, false)
+// Option configures APIClient via Functional Options pattern.
+type Option func(*APIClient)
+
+// WithConfigPath sets custom config file path. Default: ~/.gophkeeper.json
+func WithConfigPath(path string) Option {
+	return func(a *APIClient) {
+		a.configPath = path
+	}
 }
 
-// NewWithConfigTLS creates API client with TLS enabled.
-func NewWithConfigTLS(baseURL string, configPath string) (*APIClient, error) {
-	return newWithConfig(baseURL, configPath, true)
+// WithTLS enables TLS connection. Default: false (insecure).
+func WithTLS(enabled bool) Option {
+	return func(a *APIClient) {
+		a.TLS = enabled
+	}
 }
 
-func newWithConfig(baseURL string, configPath string, tls bool) (*APIClient, error) {
-	if configPath == "" {
-		home, _ := os.UserHomeDir()
-		configPath = filepath.Join(home, ".gophkeeper.json")
+// WithAddress sets gRPC server address directly (overrides baseURL parsing).
+func WithAddress(addr string) Option {
+	return func(a *APIClient) {
+		a.grpcAddr = addr
+	}
+}
+
+// New creates an APIClient with given server address and optional configuration.
+// Accepts Functional Options: WithTLS, WithConfigPath, WithAddress.
+//
+// Example:
+//
+//	api, err := client.New("localhost:9090", client.WithTLS(true), client.WithConfigPath("/tmp/cfg.json"))
+func New(baseURL string, opts ...Option) (*APIClient, error) {
+	api := &APIClient{
+		BaseURL: baseURL,
 	}
 
-	// Convert baseURL to gRPC address (remove http:// or https://)
-	grpcAddr := strings.TrimPrefix(baseURL, "http://")
-	grpcAddr = strings.TrimPrefix(grpcAddr, "https://")
+	for _, opt := range opts {
+		opt(api)
+	}
 
-	api := &APIClient{
-		BaseURL:    baseURL,
-		configPath: configPath,
-		TLS:        tls,
+	// Default config path
+	if api.configPath == "" {
+		home, _ := os.UserHomeDir()
+		api.configPath = filepath.Join(home, ".gophkeeper.json")
+	}
+
+	// Compute gRPC address from baseURL (unless WithAddress was provided)
+	if api.grpcAddr == "" {
+		grpcAddr := strings.TrimPrefix(baseURL, "http://")
+		grpcAddr = strings.TrimPrefix(grpcAddr, "https://")
+		api.grpcAddr = grpcAddr
 	}
 
 	api.LoadConfig()
-	if err := api.connect(grpcAddr); err != nil {
+	if err := api.connect(api.grpcAddr); err != nil {
 		return nil, fmt.Errorf("connect: %w", err)
 	}
 
 	return api, nil
+}
+
+// NewWithConfig creates API client with config persistence.
+// Deprecated: use New(addr, WithConfigPath(path)) instead.
+func NewWithConfig(baseURL string, configPath string) (*APIClient, error) {
+	return New(baseURL, WithConfigPath(configPath))
+}
+
+// NewWithConfigTLS creates API client with TLS enabled.
+// Deprecated: use New(addr, WithTLS(true), WithConfigPath(path)) instead.
+func NewWithConfigTLS(baseURL string, configPath string) (*APIClient, error) {
+	return New(baseURL, WithTLS(true), WithConfigPath(configPath))
 }
 
 func (c *APIClient) connect(addr string) error {

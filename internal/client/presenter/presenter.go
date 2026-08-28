@@ -38,14 +38,6 @@ func (d *defaultWriter) Print(a ...any)                 { fmt.Print(a...) }
 func (d *defaultWriter) Printf(format string, a ...any) { fmt.Printf(format, a...) }
 func (d *defaultWriter) Println(a ...any)               { fmt.Println(a...) }
 
-// globalWriter is the writer used for output (can be replaced in tests)
-var globalWriter Writer = &defaultWriter{}
-
-// SetWriter sets the global writer for output operations
-func SetWriter(w Writer) {
-	globalWriter = w
-}
-
 // nulldevWriter discards all output
 type nulldevWriter struct{}
 
@@ -59,20 +51,31 @@ func NullDevWriter() Writer {
 }
 
 // CLIOutput formats output for command-line interface.
-type CLIOutput struct{}
+type CLIOutput struct {
+	w Writer
+}
+
+// NewCLIOutput creates a CLIOutput that writes to the given Writer.
+func NewCLIOutput(w Writer) *CLIOutput {
+	if w == nil {
+		w = &defaultWriter{}
+	}
+	return &CLIOutput{w: w}
+}
 
 // PrintSecrets prints a table of secrets to stdout.
 func (c *CLIOutput) PrintSecrets(secrets []model.SecretResponse) {
+	w := c.w
 	if len(secrets) == 0 {
-		globalWriter.Println("No secrets found")
+		w.Println("No secrets found")
 		return
 	}
 
-	globalWriter.Printf("%-36s %-10s %s\n", "ID", "TYPE", "METADATA")
-	globalWriter.Println(strings.Repeat("-", 80))
+	w.Printf("%-36s %-10s %s\n", "ID", "TYPE", "METADATA")
+	w.Println(strings.Repeat("-", 80))
 
 	for _, s := range secrets {
-		globalWriter.Printf("%-36s %-10s %s\n", s.ID.String(), secretTypeName(s.Type), s.Metadata)
+		w.Printf("%-36s %-10s %s\n", s.ID.String(), secretTypeName(s.Type), s.Metadata)
 	}
 }
 
@@ -96,24 +99,25 @@ func secretTypeName(t model.SecretType) string {
 
 // PrintSecret prints a single secret in detail to stdout.
 func (c *CLIOutput) PrintSecret(secret *model.SecretResponse) {
-	globalWriter.Printf("ID:       %s\n", secret.ID)
-	globalWriter.Printf("Type:     %s\n", secretTypeName(secret.Type))
-	globalWriter.Printf("Metadata: %s\n", secret.Metadata)
+	w := c.w
+	w.Printf("ID:       %s\n", secret.ID)
+	w.Printf("Type:     %s\n", secretTypeName(secret.Type))
+	w.Printf("Metadata: %s\n", secret.Metadata)
 
 	if secret.Data != "" {
 		var data map[string]any
 		if err := json.Unmarshal([]byte(secret.Data), &data); err == nil {
-			fmt.Println("Data:")
+			w.Println("Data:")
 			for k, v := range data {
 				// Mask sensitive fields
 				if k == "password" || k == "cvv" || k == "secret" {
-					fmt.Printf("  %s: %s\n", k, "***")
+					w.Printf("  %s: %s\n", k, "***")
 				} else {
-					fmt.Printf("  %s: %v\n", k, v)
+					w.Printf("  %s: %v\n", k, v)
 				}
 			}
 		} else {
-			fmt.Printf("Data: %s\n", secret.Data)
+			w.Printf("Data: %s\n", secret.Data)
 		}
 	}
 }
@@ -125,6 +129,11 @@ type Reader interface {
 
 // PromptData prompts for secret data based on type
 func PromptData(secretType string, r Reader) string {
+	return PromptDataWithWriter(secretType, r, &defaultWriter{})
+}
+
+// PromptDataWithWriter prompts for secret data with a custom writer.
+func PromptDataWithWriter(secretType string, r Reader, w Writer) string {
 	reader, ok := r.(*bufio.Reader)
 	if !ok {
 		reader = bufio.NewReader(os.Stdin)
@@ -132,26 +141,26 @@ func PromptData(secretType string, r Reader) string {
 
 	switch secretType {
 	case "login", "login_secret":
-		return globalPromptLogin(reader)
+		return promptLogin(reader, w)
 	case "note", "note_secret":
-		return globalPromptNote(reader)
+		return promptNote(reader, w)
 	case "card", "card_secret":
-		return globalPromptCard(reader)
+		return promptCard(reader, w)
 	case "otp", "otp_secret":
-		return globalPromptOTP(reader)
+		return promptOTP(reader, w)
 	case "file", "file_secret":
-		return globalPromptFile(reader)
+		return promptFile(reader, w)
 	default:
-		return globalPromptNote(reader)
+		return promptNote(reader, w)
 	}
 }
 
-func globalPromptLogin(reader *bufio.Reader) string {
-	globalWriter.Print("Login: ")
+func promptLogin(reader *bufio.Reader, w Writer) string {
+	w.Print("Login: ")
 	login, _ := reader.ReadString('\n')
-	globalWriter.Print("Password: ")
+	w.Print("Password: ")
 	password, _ := reader.ReadString('\n')
-	globalWriter.Print("URL (optional): ")
+	w.Print("URL (optional): ")
 	url, _ := reader.ReadString('\n')
 	data, _ := json.Marshal(map[string]any{
 		"login":    strings.TrimSpace(login),
@@ -161,8 +170,8 @@ func globalPromptLogin(reader *bufio.Reader) string {
 	return string(data)
 }
 
-func globalPromptNote(reader *bufio.Reader) string {
-	globalWriter.Println("Content (Ctrl+D to finish):")
+func promptNote(reader *bufio.Reader, w Writer) string {
+	w.Println("Content (Ctrl+D to finish):")
 	var content strings.Builder
 	io.Copy(&content, reader)
 	data, _ := json.Marshal(map[string]any{
@@ -171,14 +180,14 @@ func globalPromptNote(reader *bufio.Reader) string {
 	return string(data)
 }
 
-func globalPromptCard(reader *bufio.Reader) string {
-	globalWriter.Print("Card number: ")
+func promptCard(reader *bufio.Reader, w Writer) string {
+	w.Print("Card number: ")
 	number, _ := reader.ReadString('\n')
-	globalWriter.Print("Holder name: ")
+	w.Print("Holder name: ")
 	holder, _ := reader.ReadString('\n')
-	globalWriter.Print("Expiry (MM/YY): ")
+	w.Print("Expiry (MM/YY): ")
 	expiry, _ := reader.ReadString('\n')
-	globalWriter.Print("CVV: ")
+	w.Print("CVV: ")
 	cvv, _ := reader.ReadString('\n')
 
 	parts := strings.Split(strings.TrimSpace(expiry), "/")
@@ -196,12 +205,12 @@ func globalPromptCard(reader *bufio.Reader) string {
 	return string(data)
 }
 
-func globalPromptOTP(reader *bufio.Reader) string {
-	globalWriter.Print("Secret: ")
+func promptOTP(reader *bufio.Reader, w Writer) string {
+	w.Print("Secret: ")
 	secret, _ := reader.ReadString('\n')
-	globalWriter.Print("Issuer (optional): ")
+	w.Print("Issuer (optional): ")
 	issuer, _ := reader.ReadString('\n')
-	globalWriter.Print("Account (optional): ")
+	w.Print("Account (optional): ")
 	account, _ := reader.ReadString('\n')
 	data, _ := json.Marshal(map[string]any{
 		"secret":  strings.TrimSpace(secret),
@@ -214,33 +223,33 @@ func globalPromptOTP(reader *bufio.Reader) string {
 	return string(data)
 }
 
-func globalPromptFile(reader *bufio.Reader) string {
-	globalWriter.Print("Filename: ")
+func promptFile(reader *bufio.Reader, w Writer) string {
+	w.Print("Filename: ")
 	filename, _ := reader.ReadString('\n')
 	filename = strings.TrimSpace(filename)
 	if filename == "" {
-		globalWriter.Println("Filename is required")
+		w.Println("Filename is required")
 		return ""
 	}
 
-	globalWriter.Print("MIME type (or Enter for application/octet-stream): ")
+	w.Print("MIME type (or Enter for application/octet-stream): ")
 	mime, _ := reader.ReadString('\n')
 	mime = strings.TrimSpace(mime)
 	if mime == "" {
 		mime = "application/octet-stream"
 	}
 
-	globalWriter.Print("File path: ")
+	w.Print("File path: ")
 	path, _ := reader.ReadString('\n')
 	path = strings.TrimSpace(path)
 	if path == "" {
-		globalWriter.Println("File path is required")
+		w.Println("File path is required")
 		return ""
 	}
 
 	data, err := os.ReadFile(path)
 	if err != nil {
-		globalWriter.Printf("Error reading file: %v\n", err)
+		w.Printf("Error reading file: %v\n", err)
 		return ""
 	}
 
@@ -256,39 +265,51 @@ func globalPromptFile(reader *bufio.Reader) string {
 }
 
 // TUIOutput formats output for terminal user interface.
-type TUIOutput struct{}
+type TUIOutput struct {
+	w Writer
+}
+
+// NewTUIOutput creates a TUIOutput that writes to the given Writer.
+func NewTUIOutput(w Writer) *TUIOutput {
+	if w == nil {
+		w = &defaultWriter{}
+	}
+	return &TUIOutput{w: w}
+}
 
 // PrintSecrets prints a numbered list of secrets for TUI.
 func (t *TUIOutput) PrintSecrets(secrets []model.SecretResponse) {
+	w := t.w
 	if len(secrets) == 0 {
-		globalWriter.Println("No secrets yet.")
+		w.Println("No secrets yet.")
 		return
 	}
 	for i, s := range secrets {
-		globalWriter.Printf("%d. [%s] %s\n", i+1, secretTypeName(s.Type), s.Metadata)
+		w.Printf("%d. [%s] %s\n", i+1, secretTypeName(s.Type), s.Metadata)
 	}
 }
 
 // PrintSecret prints secret details formatted for TUI.
 func (t *TUIOutput) PrintSecret(secret *model.SecretResponse) {
-	globalWriter.Println("\n=== Secret Details ===")
-	globalWriter.Printf("ID:       %s\n", secret.ID)
-	globalWriter.Printf("Type:     %s\n", secretTypeName(secret.Type))
-	globalWriter.Printf("Metadata: %s\n", secret.Metadata)
+	w := t.w
+	w.Println("\n=== Secret Details ===")
+	w.Printf("ID:       %s\n", secret.ID)
+	w.Printf("Type:     %s\n", secretTypeName(secret.Type))
+	w.Printf("Metadata: %s\n", secret.Metadata)
 
 	if secret.Data != "" {
-		globalWriter.Println("\nData:")
+		w.Println("\nData:")
 		var data map[string]any
 		if err := json.Unmarshal([]byte(secret.Data), &data); err == nil {
 			for k, v := range data {
 				if k == "password" || k == "cvv" || k == "secret" {
-					globalWriter.Printf("  %s: %s\n", k, "***")
+					w.Printf("  %s: %s\n", k, "***")
 				} else {
-					globalWriter.Printf("  %s: %v\n", k, v)
+					w.Printf("  %s: %v\n", k, v)
 				}
 			}
 		} else {
-			globalWriter.Printf("  %s\n", secret.Data)
+			w.Printf("  %s\n", secret.Data)
 		}
 	}
 }
@@ -296,17 +317,26 @@ func (t *TUIOutput) PrintSecret(secret *model.SecretResponse) {
 // TUIPrompter provides interactive prompting for TUI with custom reader.
 type TUIPrompter struct {
 	reader *bufio.Reader
+	w      Writer
 }
 
 // NewTUIPrompter creates a new TUIPrompter with the given reader.
 func NewTUIPrompter(reader *bufio.Reader) *TUIPrompter {
-	return &TUIPrompter{reader: reader}
+	return &TUIPrompter{reader: reader, w: &defaultWriter{}}
+}
+
+// NewTUIPrompterWithWriter creates a TUIPrompter with a custom writer for prompts.
+func NewTUIPrompterWithWriter(reader *bufio.Reader, w Writer) *TUIPrompter {
+	if w == nil {
+		w = &defaultWriter{}
+	}
+	return &TUIPrompter{reader: reader, w: w}
 }
 
 // PromptField prompts the user with a label and returns the input.
 func (t *TUIPrompter) PromptField(label string) (string, error) {
 	if label != "" {
-		globalWriter.Printf("%s: ", label)
+		t.w.Printf("%s: ", label)
 	}
 	text, err := t.reader.ReadString('\n')
 	return strings.TrimSpace(text), err
@@ -350,7 +380,7 @@ func (t *TUIPrompter) ReadAll() (string, error) {
 }
 
 func (t *TUIPrompter) promptNote() string {
-	globalWriter.Println("Content (Ctrl+D to finish):")
+	t.w.Println("Content (Ctrl+D to finish):")
 	content, _ := t.ReadAll()
 	data, _ := json.Marshal(map[string]any{
 		"content": content,

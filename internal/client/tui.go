@@ -19,7 +19,7 @@ type TUI struct {
 	api      *APIClient
 	state    string
 	prompter *presenter.TUIPrompter
-	printer  *presenter.TUIOutput
+	printer  presenter.Printer
 }
 
 // NewTUI creates a new TUI instance
@@ -28,7 +28,7 @@ func NewTUI(api *APIClient) *TUI {
 		api:      api,
 		state:    "auth",
 		prompter: presenter.NewTUIPrompter(bufio.NewReader(os.Stdin)),
-		printer:  &presenter.TUIOutput{},
+		printer:  presenter.NewTUIOutput(nil),
 	}
 }
 

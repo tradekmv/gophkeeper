@@ -27,7 +27,7 @@ var (
 type CLI struct {
 	*client.APIClient
 	Log       *logger.Logger
-	Presenter *presenter.CLIOutput
+	Presenter presenter.Printer
 }
 
 func main() {
@@ -69,7 +69,7 @@ func main() {
 	cli := &CLI{
 		APIClient: apiClient,
 		Log:       log,
-		Presenter: &presenter.CLIOutput{},
+		Presenter: presenter.NewCLIOutput(nil),
 	}
 
 	ctx := context.Background()

@@ -41,7 +41,7 @@ func TestEncrypterEncryptNotNil(t *testing.T) {
 	key := []byte("0123456789abcdef0123456789abcdef")
 	enc, _ := NewEncrypter(key)
 
-	ct, err := enc.Encrypt(nil, []byte("test"))
+	ct, err := enc.Encrypt([]byte("test"))
 	if err != nil {
 		t.Fatalf("Encrypt() error = %v", err)
 	}
@@ -78,7 +78,7 @@ func TestEncrypterRoundTrip(t *testing.T) {
 	enc, _ := NewEncrypter(key)
 
 	plaintext := []byte("test data for encryption")
-	ciphertext, err := enc.Encrypt(nil, plaintext)
+	ciphertext, err := enc.Encrypt(plaintext)
 	if err != nil {
 		t.Fatalf("Encrypt() error = %v", err)
 	}
@@ -97,8 +97,8 @@ func TestEncrypterDifferentCiphertexts(t *testing.T) {
 	key := []byte("0123456789abcdef0123456789abcdef")
 	enc, _ := NewEncrypter(key)
 
-	ct1, _ := enc.Encrypt(nil, []byte("test"))
-	ct2, _ := enc.Encrypt(nil, []byte("test"))
+	ct1, _ := enc.Encrypt([]byte("test"))
+	ct2, _ := enc.Encrypt([]byte("test"))
 
 	if bytes.Equal(ct1, ct2) {
 		t.Error("Encrypt() should produce different ciphertexts")
@@ -112,7 +112,7 @@ func TestEncrypterWrongKey(t *testing.T) {
 	enc1, _ := NewEncrypter(key1)
 	enc2, _ := NewEncrypter(key2)
 
-	ct, _ := enc1.Encrypt(nil, []byte("secret"))
+	ct, _ := enc1.Encrypt([]byte("secret"))
 
 	_, err := enc2.Decrypt(ct)
 	if err == nil {
@@ -124,7 +124,7 @@ func TestEncrypterTampered(t *testing.T) {
 	key := []byte("0123456789abcdef0123456789abcdef")
 	enc, _ := NewEncrypter(key)
 
-	ct, _ := enc.Encrypt(nil, []byte("test"))
+	ct, _ := enc.Encrypt([]byte("test"))
 	if len(ct) > 0 {
 		ct[len(ct)-1] ^= 0xFF
 	}
@@ -160,6 +160,6 @@ func BenchmarkEncrypt(b *testing.B) {
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		enc.Encrypt(nil, plaintext)
+		enc.Encrypt(plaintext)
 	}
 }

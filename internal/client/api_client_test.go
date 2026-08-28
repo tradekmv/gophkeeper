@@ -3,6 +3,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -88,9 +89,21 @@ func TestSaveConfigNonExistent(t *testing.T) {
 		t.Errorf("SaveConfig failed: %v", err)
 	}
 
-	_, err = os.Stat(configPath)
+	data, err := os.ReadFile(configPath)
 	if err != nil {
-		t.Errorf("Config file not created: %v", err)
+		t.Fatalf("Config file not created: %v", err)
+	}
+
+	var cfg Config
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		t.Fatalf("Config file contains invalid JSON: %v", err)
+	}
+
+	if cfg.AuthToken != "test-token" {
+		t.Errorf("AuthToken = %q, want %q", cfg.AuthToken, "test-token")
+	}
+	if cfg.BaseURL != "localhost:8080" {
+		t.Errorf("BaseURL = %q, want %q", cfg.BaseURL, "localhost:8080")
 	}
 }
 

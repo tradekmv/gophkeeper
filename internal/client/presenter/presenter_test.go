@@ -9,20 +9,15 @@ import (
 	"github.com/tradekmv/gophkeeper.git/internal/model"
 )
 
-func init() {
-	// Suppress output during tests
-	SetWriter(NullDevWriter())
-}
-
 // ===== CLIOutput Tests =====
 
 func TestCLIOutputPrintSecretsEmpty(t *testing.T) {
-	p := &CLIOutput{}
+	p := NewCLIOutput(NullDevWriter())
 	p.PrintSecrets([]model.SecretResponse{})
 }
 
 func TestCLIOutputPrintSecrets(t *testing.T) {
-	p := &CLIOutput{}
+	p := NewCLIOutput(NullDevWriter())
 	secrets := []model.SecretResponse{
 		{ID: [16]byte{1}, Type: model.TypeLogin, Metadata: "test1"},
 		{ID: [16]byte{2}, Type: model.TypeNote, Metadata: "test2"},
@@ -32,7 +27,7 @@ func TestCLIOutputPrintSecrets(t *testing.T) {
 }
 
 func TestCLIOutputPrintSecret(t *testing.T) {
-	p := &CLIOutput{}
+	p := NewCLIOutput(NullDevWriter())
 	secret := &model.SecretResponse{
 		ID:       [16]byte{1},
 		Type:     model.TypeLogin,
@@ -43,7 +38,7 @@ func TestCLIOutputPrintSecret(t *testing.T) {
 }
 
 func TestCLIOutputPrintSecretCard(t *testing.T) {
-	p := &CLIOutput{}
+	p := NewCLIOutput(NullDevWriter())
 	secret := &model.SecretResponse{
 		ID:       [16]byte{1},
 		Type:     model.TypeCard,
@@ -54,7 +49,7 @@ func TestCLIOutputPrintSecretCard(t *testing.T) {
 }
 
 func TestCLIOutputPrintSecretOTP(t *testing.T) {
-	p := &CLIOutput{}
+	p := NewCLIOutput(NullDevWriter())
 	secret := &model.SecretResponse{
 		ID:       [16]byte{1},
 		Type:     model.TypeOTP,
@@ -65,7 +60,7 @@ func TestCLIOutputPrintSecretOTP(t *testing.T) {
 }
 
 func TestCLIOutputPrintSecretNote(t *testing.T) {
-	p := &CLIOutput{}
+	p := NewCLIOutput(NullDevWriter())
 	secret := &model.SecretResponse{
 		ID:       [16]byte{1},
 		Type:     model.TypeNote,
@@ -78,12 +73,12 @@ func TestCLIOutputPrintSecretNote(t *testing.T) {
 // ===== TUIOutput Tests =====
 
 func TestTUIOutputPrintSecretsEmpty(t *testing.T) {
-	p := &TUIOutput{}
+	p := NewTUIOutput(NullDevWriter())
 	p.PrintSecrets([]model.SecretResponse{})
 }
 
 func TestTUIOutputPrintSecrets(t *testing.T) {
-	p := &TUIOutput{}
+	p := NewTUIOutput(NullDevWriter())
 	secrets := []model.SecretResponse{
 		{ID: [16]byte{1}, Type: model.TypeLogin, Metadata: "test"},
 	}
@@ -91,7 +86,7 @@ func TestTUIOutputPrintSecrets(t *testing.T) {
 }
 
 func TestTUIOutputPrintSecretsMultiple(t *testing.T) {
-	p := &TUIOutput{}
+	p := NewTUIOutput(NullDevWriter())
 	secrets := []model.SecretResponse{
 		{ID: [16]byte{1}, Type: model.TypeLogin, Metadata: "login1"},
 		{ID: [16]byte{2}, Type: model.TypeNote, Metadata: "note1"},
@@ -101,7 +96,7 @@ func TestTUIOutputPrintSecretsMultiple(t *testing.T) {
 }
 
 func TestTUIOutputPrintSecret(t *testing.T) {
-	p := &TUIOutput{}
+	p := NewTUIOutput(NullDevWriter())
 	secret := &model.SecretResponse{
 		ID:       [16]byte{1},
 		Type:     model.TypeLogin,
@@ -112,7 +107,7 @@ func TestTUIOutputPrintSecret(t *testing.T) {
 }
 
 func TestTUIOutputPrintSecretCard(t *testing.T) {
-	p := &TUIOutput{}
+	p := NewTUIOutput(NullDevWriter())
 	secret := &model.SecretResponse{
 		ID:       [16]byte{1},
 		Type:     model.TypeCard,
@@ -124,9 +119,9 @@ func TestTUIOutputPrintSecretCard(t *testing.T) {
 
 // ===== TUIPrompter Tests =====
 
-func TestGlobalPromptCard(t *testing.T) {
+func TestPromptCard(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("1234567890123456\nJohn Doe\n12\n25\n123\n"))
-	data := globalPromptCard(reader)
+	data := promptCard(reader, NullDevWriter())
 	if !strings.Contains(data, "1234567890123456") {
 		t.Error("Card number should be in data")
 	}
@@ -135,17 +130,17 @@ func TestGlobalPromptCard(t *testing.T) {
 	}
 }
 
-func TestGlobalPromptFile(t *testing.T) {
+func TestPromptFileEmpty(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("\n"))
-	data := globalPromptFile(reader)
+	data := promptFile(reader, NullDevWriter())
 	if data != "" {
 		t.Error("Empty filename should return empty data")
 	}
 }
 
-func TestGlobalPromptFilePathRequired(t *testing.T) {
+func TestPromptFilePathRequired(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("test.txt\ntext/plain\n\n"))
-	data := globalPromptFile(reader)
+	data := promptFile(reader, NullDevWriter())
 	if data != "" {
 		t.Error("Empty file path should return empty data")
 	}
@@ -153,7 +148,7 @@ func TestGlobalPromptFilePathRequired(t *testing.T) {
 
 func TestTUIPrompterField(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("test value\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	result, err := p.PromptField("Label")
 	if err != nil {
 		t.Errorf("PromptField error: %v", err)
@@ -165,7 +160,7 @@ func TestTUIPrompterField(t *testing.T) {
 
 func TestTUIPrompterFieldEmpty(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	result, _ := p.PromptField("Label")
 	if result != "" {
 		t.Errorf("Empty input should return empty string")
@@ -174,7 +169,7 @@ func TestTUIPrompterFieldEmpty(t *testing.T) {
 
 func TestTUIPrompterFieldWithSpaces(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("value with spaces\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	result, _ := p.PromptField("Label")
 	if result != "value with spaces" {
 		t.Errorf("PromptField = %s", result)
@@ -185,7 +180,7 @@ func TestTUIPrompterFieldWithSpaces(t *testing.T) {
 
 func TestTUIPrompterDataLogin(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("user\npass\nhttps://example.com\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	data := p.PromptData("login")
 	if !strings.Contains(data, "user") {
 		t.Errorf("Should contain login, got: %s", data)
@@ -197,7 +192,7 @@ func TestTUIPrompterDataLogin(t *testing.T) {
 
 func TestTUIPrompterDataLoginMinimal(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("user\npass\n\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	data := p.PromptData("login")
 	if !strings.Contains(data, "user") {
 		t.Errorf("Should contain login")
@@ -206,7 +201,7 @@ func TestTUIPrompterDataLoginMinimal(t *testing.T) {
 
 func TestTUIPrompterDataLoginSecret(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("user\npass\n\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	data := p.PromptData("login_secret")
 	if !strings.Contains(data, "user") {
 		t.Errorf("Should contain login")
@@ -215,7 +210,7 @@ func TestTUIPrompterDataLoginSecret(t *testing.T) {
 
 func TestTUIPrompterDataCard(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("1234567890123456\nJohn Doe\n12\n25\n123\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	data := p.PromptData("card")
 	if !strings.Contains(data, "1234567890123456") {
 		t.Errorf("Should contain card number, got: %s", data)
@@ -224,7 +219,7 @@ func TestTUIPrompterDataCard(t *testing.T) {
 
 func TestTUIPrompterDataCardSecret(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("1234567890123456\nJohn Doe\n12\n25\n123\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	data := p.PromptData("card_secret")
 	if !strings.Contains(data, "John Doe") {
 		t.Errorf("Should contain holder name")
@@ -233,7 +228,7 @@ func TestTUIPrompterDataCardSecret(t *testing.T) {
 
 func TestTUIPrompterDataOTP(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("SECRET123\nGitHub\nuser@example.com\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	data := p.PromptData("otp")
 	if !strings.Contains(data, "SECRET123") {
 		t.Errorf("Should contain secret, got: %s", data)
@@ -242,7 +237,7 @@ func TestTUIPrompterDataOTP(t *testing.T) {
 
 func TestTUIPrompterDataOTPMinimal(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("SECRET123\n\n\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	data := p.PromptData("otp")
 	if !strings.Contains(data, "SECRET123") {
 		t.Errorf("Should contain secret")
@@ -251,7 +246,7 @@ func TestTUIPrompterDataOTPMinimal(t *testing.T) {
 
 func TestTUIPrompterDataOTPSecret(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("SECRET123\nGitHub\nuser@example.com\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	data := p.PromptData("otp_secret")
 	if !strings.Contains(data, "SECRET123") {
 		t.Errorf("Should contain secret")
@@ -260,7 +255,7 @@ func TestTUIPrompterDataOTPSecret(t *testing.T) {
 
 func TestTUIPrompterDataNote(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("test note content\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	data := p.PromptData("note")
 	if !strings.Contains(data, "test note content") {
 		t.Errorf("Should contain content, got: %s", data)
@@ -269,7 +264,7 @@ func TestTUIPrompterDataNote(t *testing.T) {
 
 func TestTUIPrompterDataNoteSecret(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("test note content\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	data := p.PromptData("note_secret")
 	if !strings.Contains(data, "test note content") {
 		t.Errorf("Should contain content")
@@ -278,7 +273,7 @@ func TestTUIPrompterDataNoteSecret(t *testing.T) {
 
 func TestTUIPrompterDataUnknown(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("test\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	data := p.PromptData("unknown")
 	if data == "" {
 		t.Errorf("Should return some data")
@@ -290,7 +285,7 @@ func TestTUIPrompterDataVariants(t *testing.T) {
 
 	for _, typ := range types {
 		reader := bufio.NewReader(strings.NewReader("test\n"))
-		p := NewTUIPrompter(reader)
+		p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 		data := p.PromptData(typ)
 		if data == "" {
 			t.Errorf("PromptData(%s) returned empty", typ)
@@ -302,7 +297,7 @@ func TestTUIPrompterDataVariants(t *testing.T) {
 
 func TestTUIPrompterPromptNote(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("test content\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	data := p.promptNote()
 	if data == "" {
 		t.Error("promptNote should return data")
@@ -313,7 +308,7 @@ func TestTUIPrompterPromptNote(t *testing.T) {
 
 func TestTUIPrompterPromptCard(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("4111111111111111\nJohn\n12/25\n123\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	data := p.promptCard()
 	if data == "" {
 		t.Error("promptCard should return data")
@@ -321,9 +316,8 @@ func TestTUIPrompterPromptCard(t *testing.T) {
 }
 
 func TestTUIPrompterPromptCardNoSlash(t *testing.T) {
-	// Test card with expiry not containing slash
 	reader := bufio.NewReader(strings.NewReader("4111111111111111\nJohn\n1225\n123\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	data := p.promptCard()
 	if data == "" {
 		t.Error("promptCard should return data even without slash")
@@ -334,7 +328,7 @@ func TestTUIPrompterPromptCardNoSlash(t *testing.T) {
 
 func TestTUIPrompterPromptOTP(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("BASE32SECRET\nTestIssuer\nuser@account\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	data := p.promptOTP()
 	if data == "" {
 		t.Error("promptOTP should return data")
@@ -345,7 +339,7 @@ func TestTUIPrompterPromptOTP(t *testing.T) {
 
 func TestTUIPrompterPromptFileEmptyFilename(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	data := p.promptFile()
 	if data != "" {
 		t.Error("promptFile with empty filename should return empty string")
@@ -354,7 +348,7 @@ func TestTUIPrompterPromptFileEmptyFilename(t *testing.T) {
 
 func TestTUIPrompterPromptFileNoPath(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("file.txt\napplication/pdf\n\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	data := p.promptFile()
 	if data != "" {
 		t.Error("promptFile with empty path should return empty string")
@@ -363,7 +357,7 @@ func TestTUIPrompterPromptFileNoPath(t *testing.T) {
 
 func TestTUIPrompterPromptFileInvalidPath(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("file.txt\n\n/tmp/fake.txt\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	data := p.promptFile()
 	if data != "" {
 		t.Error("promptFile with invalid path should return empty string")
@@ -374,7 +368,7 @@ func TestTUIPrompterPromptFileInvalidPath(t *testing.T) {
 
 func TestTUIPrompterMultipleFields(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("field1\nfield2\nfield3\nfield4\nfield5\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 
 	f1, _ := p.PromptField("Field 1")
 	f2, _ := p.PromptField("Field 2")
@@ -390,7 +384,7 @@ func TestTUIPrompterMultipleFields(t *testing.T) {
 func TestTUIPrompterLongInput(t *testing.T) {
 	longStr := strings.Repeat("a", 1000)
 	reader := bufio.NewReader(strings.NewReader(longStr + "\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	result, _ := p.PromptField("Long")
 	if result != longStr {
 		t.Error("Long input should be preserved")
@@ -399,7 +393,7 @@ func TestTUIPrompterLongInput(t *testing.T) {
 
 func TestTUIPrompterSpecialChars(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("test!@#$%^&*()\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	result, _ := p.PromptField("Special")
 	if result != "test!@#$%^&*()" {
 		t.Errorf("Special chars should be preserved, got: %s", result)
@@ -408,7 +402,7 @@ func TestTUIPrompterSpecialChars(t *testing.T) {
 
 func TestTUIPrompterUnicode(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("тест\n"))
-	p := NewTUIPrompter(reader)
+	p := NewTUIPrompterWithWriter(reader, NullDevWriter())
 	result, _ := p.PromptField("Unicode")
 	if result != "тест" {
 		t.Errorf("Unicode should be preserved, got: %s", result)
@@ -417,7 +411,7 @@ func TestTUIPrompterUnicode(t *testing.T) {
 
 func TestPromptDataLogin(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("user\npass\nurl\n"))
-	data := PromptData("login", reader)
+	data := PromptDataWithWriter("login", reader, NullDevWriter())
 	if !strings.Contains(data, "user") {
 		t.Error("Login should be in data")
 	}
@@ -425,7 +419,7 @@ func TestPromptDataLogin(t *testing.T) {
 
 func TestPromptDataNote(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("test content\n"))
-	data := PromptData("note", reader)
+	data := PromptDataWithWriter("note", reader, NullDevWriter())
 	if !strings.Contains(data, "test content") {
 		t.Error("Content should be in data")
 	}
@@ -433,7 +427,7 @@ func TestPromptDataNote(t *testing.T) {
 
 func TestPromptDataCard(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("1234567890123456\nJohn Doe\n12\n25\n123\n"))
-	data := PromptData("card", reader)
+	data := PromptDataWithWriter("card", reader, NullDevWriter())
 	if !strings.Contains(data, "1234567890123456") {
 		t.Error("Card number should be in data")
 	}
@@ -441,7 +435,7 @@ func TestPromptDataCard(t *testing.T) {
 
 func TestPromptDataOTP(t *testing.T) {
 	reader := bufio.NewReader(strings.NewReader("JBSWY3DP\nSHA1\n6\n30\nMyApp\nuser@example.com\n"))
-	data := PromptData("otp", reader)
+	data := PromptDataWithWriter("otp", reader, NullDevWriter())
 	if !strings.Contains(data, "JBSWY3DP") {
 		t.Error("Secret should be in data")
 	}

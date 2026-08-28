@@ -116,7 +116,7 @@ func (s *PostgresStorage) CreateSecret(ctx context.Context, userID uuid.UUID, se
 	}
 
 	if s.encrypter != nil {
-		data, err = s.encrypter.EncryptValue(data)
+		data, err = s.encrypter.Encrypt(data)
 		if err != nil {
 			return nil, fmt.Errorf("encrypt: %w", err)
 		}
@@ -210,7 +210,7 @@ func (s *PostgresStorage) UpdateSecret(ctx context.Context, userID, secretID uui
 	}
 
 	if s.encrypter != nil {
-		data, err = s.encrypter.EncryptValue(data)
+		data, err = s.encrypter.Encrypt(data)
 		if err != nil {
 			return nil, fmt.Errorf("encrypt: %w", err)
 		}
@@ -451,7 +451,7 @@ func (s *PostgresStorage) updateByClientIDTx(ctx context.Context, tx *sql.Tx, us
 	}
 
 	if s.encrypter != nil {
-		data, err = s.encrypter.EncryptValue(data)
+		data, err = s.encrypter.Encrypt(data)
 		if err != nil {
 			return nil, false, fmt.Errorf("encrypt: %w", err)
 		}
@@ -491,7 +491,7 @@ func (s *PostgresStorage) createSecretTx(ctx context.Context, tx *sql.Tx, userID
 	}
 
 	if s.encrypter != nil {
-		data, err = s.encrypter.EncryptValue(data)
+		data, err = s.encrypter.Encrypt(data)
 		if err != nil {
 			return nil, fmt.Errorf("encrypt: %w", err)
 		}
