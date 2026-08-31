@@ -1,0 +1,146 @@
+syntax = "proto3";
+
+package api.v1;
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/empty.proto";
+
+option go_package = "github.com/tradekmv/gophkeeper.git/proto/api/v1";
+
+// ============================================
+// Auth Service
+// ============================================
+
+service AuthService {
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  rpc Login(LoginRequest) returns (LoginResponse);
+  rpc Logout(google.protobuf.Empty) returns (google.protobuf.Empty);
+}
+
+message RegisterRequest {
+  string login = 1;
+  string password = 2;
+}
+
+message RegisterResponse {
+  string id = 1;
+  string login = 2;
+  google.protobuf.Timestamp created_at = 3;
+  string token = 4;
+}
+
+message LoginRequest {
+  string login = 1;
+  string password = 2;
+}
+
+message LoginResponse {
+  string id = 1;
+  string login = 2;
+  google.protobuf.Timestamp created_at = 3;
+  string token = 4;
+}
+
+// ============================================
+// Secrets Service
+// ============================================
+
+service SecretsService {
+  rpc ListSecrets(ListSecretsRequest) returns (ListSecretsResponse);
+  rpc GetSecret(GetSecretRequest) returns (GetSecretResponse);
+  rpc CreateSecret(CreateSecretRequest) returns (CreateSecretResponse);
+  rpc UpdateSecret(UpdateSecretRequest) returns (UpdateSecretResponse);
+  rpc DeleteSecret(DeleteSecretRequest) returns (google.protobuf.Empty);
+}
+
+message Secret {
+  string id = 1;
+  string client_id = 7;
+  SecretType type = 2;
+  string metadata = 3;
+  string data = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+enum SecretType {
+  SECRET_TYPE_UNSPECIFIED = 0;
+  SECRET_TYPE_LOGIN = 1;
+  SECRET_TYPE_NOTE = 2;
+  SECRET_TYPE_CARD = 3;
+  SECRET_TYPE_OTP = 4;
+  SECRET_TYPE_FILE = 5;
+}
+
+message ListSecretsRequest {}
+
+message ListSecretsResponse {
+  repeated Secret secrets = 1;
+}
+
+message GetSecretRequest {
+  string id = 1;
+}
+
+message GetSecretResponse {
+  Secret secret = 1;
+}
+
+message CreateSecretRequest {
+  SecretType type = 1;
+  string metadata = 2;
+  string data = 3;
+}
+
+message CreateSecretResponse {
+  Secret secret = 1;
+}
+
+message UpdateSecretRequest {
+  string id = 1;
+  SecretType type = 2;
+  string metadata = 3;
+  string data = 4;
+}
+
+message UpdateSecretResponse {
+  Secret secret = 1;
+}
+
+message DeleteSecretRequest {
+  string id = 1;
+}
+
+// ============================================
+// Sync Service
+// ============================================
+
+service SyncService {
+  rpc GetSync(GetSyncRequest) returns (GetSyncResponse);
+  rpc PostSync(PostSyncRequest) returns (PostSyncResponse);
+}
+
+message GetSyncRequest {
+  google.protobuf.Timestamp since = 1;
+}
+
+message GetSyncResponse {
+  repeated Secret updated = 1;
+  repeated string deleted = 2;
+  google.protobuf.Timestamp sync_at = 3;
+}
+
+message SyncSecret {
+  string client_id = 1;
+  SecretType type = 2;
+  string metadata = 3;
+  string data = 4;
+}
+
+message PostSyncRequest {
+  repeated SyncSecret secrets = 1;
+}
+
+message PostSyncResponse {
+  int32 synced = 1;
+}

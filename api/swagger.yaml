@@ -1,0 +1,388 @@
+definitions:
+  model.ErrorResponse:
+    properties:
+      error:
+        type: string
+      message:
+        type: string
+    type: object
+  model.LoginRequest:
+    properties:
+      login:
+        type: string
+      password:
+        type: string
+    type: object
+  model.RegisterRequest:
+    properties:
+      login:
+        type: string
+      password:
+        type: string
+    type: object
+  model.SecretRequest:
+    properties:
+      data:
+        type: string
+      metadata:
+        type: string
+      type:
+        $ref: '#/definitions/model.SecretType'
+    type: object
+  model.SecretResponse:
+    properties:
+      created_at:
+        type: string
+      data:
+        type: string
+      id:
+        type: string
+      metadata:
+        type: string
+      type:
+        $ref: '#/definitions/model.SecretType'
+      updated_at:
+        type: string
+    type: object
+  model.SecretType:
+    enum:
+    - login
+    - note
+    - card
+    - file
+    - otp
+    type: string
+    x-enum-varnames:
+    - TypeLogin
+    - TypeNote
+    - TypeCard
+    - TypeFile
+    - TypeOTP
+  model.SyncRequest:
+    properties:
+      last_sync_at:
+        type: string
+      secrets:
+        items:
+          $ref: '#/definitions/model.SyncSecret'
+        type: array
+    type: object
+  model.SyncResponse:
+    properties:
+      deleted:
+        items:
+          type: string
+        type: array
+      sync_at:
+        type: string
+      updated:
+        items:
+          $ref: '#/definitions/model.SyncSecretResponse'
+        type: array
+    type: object
+  model.SyncResult:
+    properties:
+      sync_at:
+        type: string
+      synced:
+        type: integer
+    type: object
+  model.SyncSecret:
+    properties:
+      client_id:
+        type: string
+      data:
+        type: string
+      metadata:
+        type: string
+      type:
+        $ref: '#/definitions/model.SecretType'
+    type: object
+  model.SyncSecretResponse:
+    properties:
+      client_id:
+        type: string
+      data:
+        type: string
+      id:
+        type: string
+      metadata:
+        type: string
+      type:
+        $ref: '#/definitions/model.SecretType'
+    type: object
+  model.UserResponse:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: string
+      login:
+        type: string
+    type: object
+info:
+  contact: {}
+paths:
+  /api/auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Authenticate user with login/password and return JWT token
+      parameters:
+      - description: Login credentials
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/model.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.UserResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      summary: Login user
+      tags:
+      - auth
+  /api/auth/logout:
+    post:
+      description: Clear auth cookie and logout
+      responses:
+        "200":
+          description: ok
+          schema:
+            type: string
+      summary: Logout user
+      tags:
+      - auth
+  /api/auth/register:
+    post:
+      consumes:
+      - application/json
+      description: Create a new user account
+      parameters:
+      - description: Registration data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/model.RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/model.UserResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      summary: Register a new user
+      tags:
+      - auth
+  /api/secrets:
+    get:
+      description: Get all secrets for authenticated user
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/model.SecretResponse'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List secrets
+      tags:
+      - secrets
+    post:
+      consumes:
+      - application/json
+      description: Create a new secret
+      parameters:
+      - description: Secret data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/model.SecretRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/model.SecretResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create secret
+      tags:
+      - secrets
+  /api/secrets/{id}:
+    delete:
+      description: Soft-delete a secret
+      parameters:
+      - description: Secret ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete secret
+      tags:
+      - secrets
+    get:
+      description: Get a specific secret by ID
+      parameters:
+      - description: Secret ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.SecretResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get secret
+      tags:
+      - secrets
+    put:
+      consumes:
+      - application/json
+      description: Update an existing secret
+      parameters:
+      - description: Secret ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Secret data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/model.SecretRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.SecretResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Update secret
+      tags:
+      - secrets
+  /api/sync:
+    get:
+      description: Get all changes since timestamp
+      parameters:
+      - description: ISO8601 timestamp
+        in: query
+        name: since
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.SyncResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get sync changes
+      tags:
+      - sync
+    post:
+      consumes:
+      - application/json
+      description: Send local changes to server
+      parameters:
+      - description: Sync request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/model.SyncRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.SyncResult'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/model.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Post sync changes
+      tags:
+      - sync
+  /ping:
+    get:
+      description: Check if server is running
+      responses:
+        "200":
+          description: ok
+          schema:
+            type: string
+      summary: Health check
+      tags:
+      - health
+swagger: "2.0"
